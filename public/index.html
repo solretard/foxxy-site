@@ -144,6 +144,32 @@ nav img{height:26px;}
 </script>
 
 
+<section class="stats-strip" id="stats" aria-label="FOXXY stats"><div class="wrap">
+  <p><b id="statVisitors">—</b> visitors</p>
+  <span class="dot" aria-hidden="true">·</span>
+  <p><b id="statWallets">—</b> wallets scored</p>
+</div></section>
+<style>
+.stats-strip{background:var(--ink-2);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:18px 0}
+.stats-strip .wrap{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:12px 20px;font-family:var(--body);color:var(--steel);font-size:16px;letter-spacing:.04em}
+.stats-strip p{margin:0}
+.stats-strip b{font-family:var(--display);font-size:26px;font-weight:800;color:var(--fur);margin-right:6px}
+.stats-strip .dot{color:var(--steel-dim)}
+</style>
+<script>
+(function(){
+  var seen=false;try{seen=localStorage.getItem('foxxy_visited')==='1';}catch(e){}
+  fetch('/api/leaderboard?stats=1',{method:seen?'GET':'POST',cache:'no-store'})
+    .then(function(r){return r.ok?r.json():null;})
+    .then(function(d){
+      if(!d)return;
+      try{localStorage.setItem('foxxy_visited','1');}catch(e){}
+      document.getElementById('statVisitors').textContent=Number(d.visitors).toLocaleString('en-US');
+      document.getElementById('statWallets').textContent=Number(d.wallets).toLocaleString('en-US');
+    }).catch(function(){});
+})();
+</script>
+
 <section class="home-sec" id="eras"><div class="wrap">
   <p class="kicker">ONE FOX · FOUR ERAS</p>
   <h2>Your wallet decides your fox</h2>

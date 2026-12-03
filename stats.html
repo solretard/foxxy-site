@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>FOXXY — Era Run stats</title>
+<link rel="icon" type="image/png" href="assets/fox.png">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0a0a0d; --card:#14141a; --line:#25252e; --ink:#f4efe6; --mute:#8d8a85; --red:#ff3b52; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 20px 80px; }
+  h1 { font: 900 34px Cinzel, Georgia, serif; margin: 0 0 4px; letter-spacing: .02em; }
+  h1 span { color: var(--red); }
+  .sub { color: var(--mute); margin: 0 0 28px; }
+  h2 { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--mute); margin: 34px 0 12px; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .tile b { display: block; font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .tile small { color: var(--mute); }
+  .tile.hot { border-color: var(--red); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { padding: 10px 14px; text-align: right; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+  th { color: var(--mute); font-weight: 600; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+  th:first-child, td:first-child, th:nth-child(2), td:nth-child(2) { text-align: left; }
+  tr:last-child td { border-bottom: 0; }
+  .bar { display: inline-block; height: 8px; background: var(--red); border-radius: 4px; vertical-align: middle; margin-left: 8px; }
+  .wallet { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  form { display: flex; gap: 10px; max-width: 420px; }
+  input { flex: 1; background: var(--card); border: 1px solid var(--line); color: var(--ink); border-radius: 10px; padding: 12px 14px; font: inherit; }
+  button { background: var(--red); color: #fff; border: 0; border-radius: 10px; padding: 12px 18px; font: 700 15px Inter, sans-serif; cursor: pointer; }
+  button.ghost { background: transparent; border: 1px solid var(--line); color: var(--mute); padding: 8px 14px; font-size: 13px; }
+  .err { color: var(--red); margin-top: 10px; min-height: 1.5em; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .hidden { display: none; }
+  .note { color: var(--mute); font-size: 13px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>FOXXY <span>Era Run</span> stats</h1>
+  <p class="sub">Private. Only people with the password can see the numbers.</p>
+
+  <section id="login">
+    <form id="f">
+      <input id="key" type="password" placeholder="Password" autocomplete="current-password" required>
+      <button>Open</button>
+    </form>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section id="stats" class="hidden">
+    <div class="row">
+      <div class="sub" id="updated" style="margin:0"></div>
+      <div><button class="ghost" id="refresh">Refresh</button> <button class="ghost" id="logout">Lock</button></div>
+    </div>
+
+    <h2>Right now</h2>
+    <div class="grid">
+      <div class="tile hot"><b id="t-now">–</b><small>playing now (last 15 min)</small></div>
+      <div class="tile"><b id="t-ptoday">–</b><small>players today</small></div>
+      <div class="tile"><b id="t-rtoday">–</b><small>runs today</small></div>
+      <div class="tile"><b id="t-p7">–</b><small>players last 7 days</small></div>
+    </div>
+
+    <h2>All time</h2>
+    <div class="grid">
+      <div class="tile"><b id="t-players">–</b><small>total players</small></div>
+      <div class="tile"><b id="t-runs">–</b><small>runs finished</small></div>
+      <div class="tile"><b id="t-best">–</b><small>best single run</small></div>
+      <div class="tile"><b id="t-pts">–</b><small>game points given</small></div>
+    </div>
+
+    <h2>Last 14 days</h2>
+    <table><thead><tr><th>Day (UTC)</th><th></th><th>Players</th><th>Runs</th></tr></thead><tbody id="days"></tbody></table>
+
+    <h2>Top 20 players</h2>
+    <table><thead><tr><th>#</th><th>Wallet</th><th>Total score</th><th>Best run</th><th>Runs</th><th>Points</th></tr></thead><tbody id="top"></tbody></table>
+
+    <p class="note">Counts wallets that played with an address entered. "Playing now" = wallets that started a run in the last 15 minutes. Days are in UTC (1 hour behind Lagos).</p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const n = v => Number(v || 0).toLocaleString();
+const short = w => w ? w.slice(0, 6) + '…' + w.slice(-4) : '';
+let key = '';
+try { key = sessionStorage.getItem('foxxy_stats_key') || ''; } catch (e) {}
+
+async function load(){
+  $('err').textContent = '';
+  let j;
+  try {
+    const r = await fetch('/api/game?action=stats', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
+    j = await r.json();
+  } catch (e) { $('err').textContent = 'Could not reach the server. Try again.'; return; }
+  if (!j.ok){
+    $('err').textContent = j.error || 'Something went wrong.';
+    try { sessionStorage.removeItem('foxxy_stats_key'); } catch (e) {}
+    $('stats').classList.add('hidden'); $('login').classList.remove('hidden'); return;
+  }
+  try { sessionStorage.setItem('foxxy_stats_key', key); } catch (e) {}
+  $('login').classList.add('hidden'); $('stats').classList.remove('hidden');
+  const t = j.totals;
+  $('t-now').textContent = n(t.playing_now); $('t-ptoday').textContent = n(t.players_today);
+  $('t-rtoday').textContent = n(t.runs_today); $('t-p7').textContent = n(t.players_7d);
+  $('t-players').textContent = n(t.players); $('t-runs').textContent = n(t.finished);
+  $('t-best').textContent = n(t.best); $('t-pts').textContent = n(t.pts);
+  const max = Math.max(1, ...j.days.map(d => d.players));
+  $('days').innerHTML = j.days.length ? j.days.map(d => `<tr><td>${d.day}</td><td><span class="bar" style="width:${Math.round(d.players / max * 160)}px"></span></td><td>${n(d.players)}</td><td>${n(d.runs)}</td></tr>`).join('')
+    : '<tr><td colspan="4" style="text-align:left;color:var(--mute)">No runs in the last 14 days yet.</td></tr>';
+  $('top').innerHTML = j.top.length ? j.top.map((r, i) => `<tr><td>${i + 1}</td><td class="wallet">${short(r.wallet)}</td><td>${n(r.total)}</td><td>${n(r.best)}</td><td>${n(r.runs)}</td><td>${n(r.pts)}</td></tr>`).join('')
+    : '<tr><td colspan="6" style="text-align:left;color:var(--mute)">No players yet.</td></tr>';
+  $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+}
+$('f').onsubmit = e => { e.preventDefault(); key = $('key').value.trim(); load(); };
+$('refresh').onclick = load;
+$('logout').onclick = () => { key = ''; try { sessionStorage.removeItem('foxxy_stats_key'); } catch (e) {} $('stats').classList.add('hidden'); $('login').classList.remove('hidden'); $('key').value = ''; };
+if (key) load();
+</script>
+</body>
+</html>

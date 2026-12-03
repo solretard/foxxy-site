@@ -21,6 +21,10 @@
       "destination": "/giveaway.html"
     },
     {
+      "source": "/stats",
+      "destination": "/stats.html"
+    },
+    {
       "source": "/play",
       "destination": "/play.html"
     }

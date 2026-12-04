@@ -95,6 +95,7 @@ nav img{height:26px;}
     </div>
     <div class="introtext">
       <img class="mark" src="assets/wordmark.png" alt="FOXXY">
+      <a id="runPulse" class="hidden" href="play.html"><span class="pdot"></span><b id="runCount">0</b> runs played on Era Run <span class="parr">Play →</span></a>
       <div class="typebox"><p class="typed" id="typed" aria-live="polite"></p></div>
       <div class="intronav">
         <div class="dots" id="dots"></div>
@@ -231,5 +232,30 @@ nav img{height:26px;}
 })();
 </script>
 <script src="assets/theme.js"></script>
+<style>
+#runPulse{display:inline-flex;align-items:center;gap:9px;margin:-12px 0 22px;padding:9px 16px;border:1px solid rgba(255,59,82,.45);background:rgba(255,59,82,.08);color:#e9e3da;text-decoration:none;font:600 13px Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;transition:background .18s}
+#runPulse:hover{background:rgba(255,59,82,.18)}
+#runPulse.hidden{display:none}
+#runPulse b{color:#ff3b52;font-size:17px;font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(255,59,82,.6)}
+#runPulse .pdot{width:8px;height:8px;border-radius:50%;background:#ff3b52;box-shadow:0 0 10px #ff3b52;animation:pdot 1.4s ease-in-out infinite}
+#runPulse .parr{color:#ff3b52;margin-left:4px}
+@keyframes pdot{50%{opacity:.25}}
+</style>
+<script>
+(() => {
+  const MIN_RUNS = 50;                       // stays hidden until the real total passes this
+  const el = document.getElementById('runPulse'), num = document.getElementById('runCount');
+  if (!el) return;
+  let shown = 0;
+  function tick(to){ const from = shown, t0 = performance.now();
+    (function step(t){ const k = Math.min(1, (t - t0) / 1200); shown = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+      num.textContent = shown.toLocaleString(); if (k < 1) requestAnimationFrame(step); })(t0); }
+  async function poll(){
+    try { const j = await (await fetch('/api/game?action=pulse')).json();
+      if (j.ok && j.runs >= MIN_RUNS){ el.classList.remove('hidden'); if (j.runs !== shown) tick(j.runs); } } catch (e) {}
+  }
+  poll(); setInterval(() => { if (!document.hidden) poll(); }, 30000);
+})();
+</script>
 </body>
 </html>

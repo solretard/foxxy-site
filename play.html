@@ -96,6 +96,7 @@
       <div id="walletErr"></div>
       <div id="walletStats"></div>
     </div>
+    <div id="runPulse" class="hidden"><span class="pdot"></span><b id="runCount">0</b> runs played on Era Run</div>
     <button class="btn" id="run">RUN</button>
     <div class="small">Every run adds points to your wallet score: up to 20 a day, 150 total<br>Turn at corners or fall · Jump logs · Slide under beams · Slash walls with your katana<br>Practice game. No real funds used.</div>
   </div>
@@ -1823,6 +1824,28 @@ $('best').textContent = best.toLocaleString();
 $('loading').classList.add('hidden');
 showSelect();
 requestAnimationFrame(frame);
+</script>
+<style>
+#runPulse{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px auto 10px;font:600 14px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#d9d4cc}
+#runPulse.hidden{display:none}
+#runPulse b{color:#ff3b52;font-size:18px;font-variant-numeric:tabular-nums;text-shadow:0 0 12px rgba(255,59,82,.6)}
+#runPulse .pdot{width:8px;height:8px;border-radius:50%;background:#ff3b52;box-shadow:0 0 10px #ff3b52;animation:pdot 1.4s ease-in-out infinite}
+@keyframes pdot{50%{opacity:.25}}
+</style>
+<script>
+(() => {
+  const MIN_RUNS = 50;                       // stay hidden until the real total passes this
+  const el = document.getElementById('runPulse'), num = document.getElementById('runCount');
+  let shown = 0;
+  function tick(to){ const from = shown, t0 = performance.now();
+    (function step(t){ const k = Math.min(1, (t - t0) / 1200); shown = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+      num.textContent = shown.toLocaleString(); if (k < 1) requestAnimationFrame(step); })(t0); }
+  async function poll(){
+    try { const j = await (await fetch('/api/game?action=pulse')).json();
+      if (j.ok && j.runs >= MIN_RUNS){ el.classList.remove('hidden'); if (j.runs !== shown) tick(j.runs); } } catch (e) {}
+  }
+  poll(); setInterval(() => { if (!document.hidden) poll(); }, 30000);
+})();
 </script>
 </body>
 </html>
